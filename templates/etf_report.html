@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ETF Top __TOP_N__ Holdings Report</title>
+    <style>
+        :root {
+            --bg: #f6f7fb;
+            --card: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --head: #f3f4f6;
+            --accent: #1d4ed8;
+        }
+        /* ETF management panel */
+        .etf-manager {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding: 12px 16px;
+            background: #f8fafc;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+        }
+        .etf-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            flex: 1;
+            min-width: 0;
+        }
+        .etf-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px 3px 12px;
+            border-radius: 9999px;
+            font-size: 13px;
+            font-weight: 600;
+            border: 1.5px solid;
+            white-space: nowrap;
+        }
+        .etf-tag button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            padding: 0 2px;
+            opacity: 0.6;
+            transition: opacity .15s;
+        }
+        .etf-tag button:hover { opacity: 1; }
+        .etf-add-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .etf-input {
+            padding: 5px 10px;
+            border: 1.5px solid var(--line);
+            border-radius: 6px;
+            font-size: 13px;
+            width: 90px;
+            text-transform: uppercase;
+        }
+        .etf-input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+        .btn-add {
+            padding: 5px 14px;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-add:hover { background: #1e40af; }
+        .btn-add:disabled { background: #93c5fd; cursor: not-allowed; }
+        .etf-msg {
+            font-size: 12px;
+            margin-top: 4px;
+            min-height: 18px;
+        }
+        .etf-msg.ok { color: #059669; }
+        .etf-msg.err { color: #dc2626; }
+        .etf-msg.loading { color: #6b7280; }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+        .container {
+            width: min(100%, 1400px);
+            margin: 0 auto;
+            padding: clamp(12px, 2.5vw, 24px);
+        }
+        h1 {
+            margin: 0 0 8px;
+            color: var(--accent);
+            font-size: clamp(20px, 2.8vw, 30px);
+        }
+        .subtitle {
+            margin: 0 0 20px;
+            color: var(--muted);
+            font-size: clamp(12px, 1.6vw, 14px);
+            word-break: break-word;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-top: 4px solid var(--etf-hex, #cbd5e1);
+            border-radius: 12px;
+            padding: clamp(10px, 2vw, 16px);
+            box-shadow: 0 4px 12px rgba(31, 41, 55, 0.06);
+        }
+        h2 {
+            margin: 0 0 12px;
+            font-size: clamp(16px, 2vw, 20px);
+        }
+        .scroll-tip {
+            margin: 0 0 8px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .table-wrap {
+            width: 100%;
+            overflow: hidden;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+        }
+        table.table {
+            border-collapse: collapse;
+            width: 100%;
+            table-layout: fixed;
+            font-size: clamp(11px, 1.1vw, 14px);
+        }
+        table.table th {
+            border: 1px solid var(--line);
+            padding: 8px 6px;
+            text-align: center;
+            white-space: normal;
+            word-break: break-word;
+            overflow-wrap: break-word;
+            vertical-align: bottom;
+        }
+        table.table td {
+            border: 1px solid var(--line);
+            padding: 8px 6px;
+            text-align: left;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .compare-table td:nth-child(1) {
+            white-space: nowrap;
+            overflow: visible;
+            font-weight: 600;
+        }
+        .compare-table td:nth-child(2) {
+            white-space: normal;
+            word-break: break-word;
+            overflow: visible;
+        }
+        table.table thead th {
+            background: var(--head);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            text-align: center;
+        }
+        .compare-table th:nth-child(n+3),
+        .compare-table td:nth-child(n+3) {
+            text-align: center;
+        }
+        table.table tbody tr:nth-child(even) {
+            background: #fafafa;
+        }
+        /* Mobile: horizontal scroll + sticky columns */
+        @media (max-width: 768px) {
+            .container { padding: 12px; }
+            .card { border-radius: 10px; }
+            .table-wrap {
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            table.table {
+                table-layout: auto;
+                min-width: 820px;
+            }
+            table.table th,
+            table.table td {
+                white-space: nowrap;
+                padding: 7px 8px;
+                font-size: clamp(10px, 2.2vw, 12px);
+            }
+            .compare-table td:nth-child(2) {
+                white-space: nowrap;
+                word-break: normal;
+            }
+            .compare-table th:nth-child(1),
+            .compare-table td:nth-child(1),
+            .compare-table th:nth-child(2),
+            .compare-table td:nth-child(2) {
+                position: sticky;
+                left: 0;
+                z-index: 2;
+                background: #ffffff;
+            }
+            .compare-table th:nth-child(2),
+            .compare-table td:nth-child(2) {
+                left: 54px;
+            }
+            .compare-table td:nth-child(1),
+            .compare-table td:nth-child(2) {
+                box-shadow: 1px 0 0 #e5e7eb;
+            }
+            .compare-table th:nth-child(1),
+            .compare-table th:nth-child(2) {
+                z-index: 3;
+            }
+        }
+        /* Large screens (1600px+) */
+        @media (min-width: 1600px) {
+            .container {
+                width: 98%;
+                max-width: 1680px;
+            }
+            h1 {
+                font-size: clamp(28px, 2.2vw, 42px);
+            }
+            table.table {
+                font-size: clamp(13px, 1.2vw, 15px);
+            }
+            table.table th,
+            table.table td {
+                padding: 12px 14px;
+            }
+            .compare-table th:nth-child(2),
+            .compare-table td:nth-child(2) {
+                left: 100px;
+            }
+        }
+        /* Medium screens (1200px-1599px) */
+        @media (min-width: 1200px) and (max-width: 1599px) {
+            table.table {
+                font-size: clamp(12px, 1.15vw, 14px);
+            }
+            table.table th,
+            table.table td {
+                padding: 10px 12px;
+            }
+        }
+        /* Tablet (1025px-1199px) */
+        @media (min-width: 1025px) and (max-width: 1199px) {
+            .compare-table th:nth-child(2),
+            .compare-table td:nth-child(2) {
+                left: 75px;
+            }
+            table.table {
+                font-size: clamp(12px, 1.1vw, 13px);
+            }
+            table.table th,
+            table.table td {
+                padding: 9px 11px;
+            }
+        }
+        /* Small tablet (769px-1024px) */
+        @media (min-width: 769px) and (max-width: 1024px) {
+            table.table {
+                font-size: clamp(11px, 1.4vw, 13px);
+            }
+            table.table th,
+            table.table td {
+                padding: 7px 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <h1>ETF Top __TOP_N__ Holdings Report</h1>
+        <p class="subtitle">Source: stockanalysis.com</p>
+        <div class="grid">
+            <section class="card">
+                <h2>ETF Holdings Cross-Comparison</h2>
+                <div class="etf-manager">
+                    <div>
+                        <div class="etf-tags" id="etf-tags"></div>
+                    </div>
+                    <div class="etf-add-row">
+                        <input class="etf-input" id="etf-input" type="text" maxlength="10"
+                               placeholder="e.g. VTI" autocomplete="off" />
+                        <button class="btn-add" id="btn-add" onclick="addEtf()">Add ETF</button>
+                    </div>
+                    <div class="etf-msg" id="etf-msg"></div>
+                </div>
+                <p class="scroll-tip">Scroll horizontally on mobile to see all columns</p>
+                <div class="table-wrap" id="table-wrap"></div>
+            </section>
+        </div>
+    </main>
+
+<script>
+// ── Embedded data ─────────────────────────────────────────────────────────────
+const RAW_HOLDINGS = __RAW_HOLDINGS_JSON__;
+const INIT_ETFS    = __ETFS_JSON__;
+const ETF_COLORS   = __ETF_COLORS_JSON__;
+const COLOR_POOL   = __COLOR_POOL_JSON__;
+const TOP_N        = __TOP_N__;
+const API_PORT     = __API_PORT__;
+
+// Active ETF list and holdings cache
+let currentEtfs    = [...INIT_ETFS];
+let holdingsCache  = {};
+Object.entries(RAW_HOLDINGS).forEach(([k, v]) => holdingsCache[k] = v);
+
+// ── Color utilities ─────────────────────────────────────────────────────────
+function getColor(etf, index) {
+    if (ETF_COLORS[etf]) return ETF_COLORS[etf];
+    return COLOR_POOL[index % COLOR_POOL.length];
+}
+function hexToRgb(h) {
+    const c = h.replace('#','');
+    return [parseInt(c.slice(0,2),16), parseInt(c.slice(2,4),16), parseInt(c.slice(4,6),16)];
+}
+function mixColor(s, e, r) {
+    r = Math.max(0, Math.min(1, r));
+    const [sr,sg,sb] = hexToRgb(s), [er,eg,eb] = hexToRgb(e);
+    const hex = v => Math.round(v).toString(16).padStart(2,'0');
+    return `#${hex(sr+(er-sr)*r)}${hex(sg+(eg-sg)*r)}${hex(sb+(eb-sb)*r)}`;
+}
+
+// ── Comparison table calculation ────────────────────────────────────────────
+function buildComparison(etfs, cache) {
+    const allSyms = {};
+    etfs.forEach(etf => {
+        (cache[etf] || []).forEach(h => {
+            if (!allSyms[h.symbol]) allSyms[h.symbol] = {Symbol: h.symbol, Name: h.name};
+            allSyms[h.symbol][etf + '_Weight%'] = h.weight;
+            allSyms[h.symbol][etf + '_Rank']    = h.rank;
+        });
+    });
+    const rows = Object.values(allSyms);
+    rows.forEach(r => {
+        const weights = etfs.map(e => r[e+'_Weight%']).filter(v => v != null);
+        const ranks   = etfs.map(e => r[e+'_Rank'] != null ? r[e+'_Rank'] : TOP_N + 1);
+        r.Count       = weights.length;
+        r['Avg_Weight%'] = weights.length ? +(weights.reduce((a,b)=>a+b,0)/etfs.length).toFixed(2) : 0;
+        r.Avg_Rank    = +(ranks.reduce((a,b)=>a+b,0)/etfs.length).toFixed(1);
+    });
+    rows.sort((a,b) => a.Avg_Rank !== b.Avg_Rank ? a.Avg_Rank-b.Avg_Rank : b['Avg_Weight%']-a['Avg_Weight%']);
+    return rows;
+}
+
+// ── Table HTML generation ────────────────────────────────────────────────────
+function renderTable(etfs) {
+    const rows = buildComparison(etfs, holdingsCache);
+    const weightCols = etfs.map(e => e+'_Weight%');
+    const rankCols   = etfs.map(e => e+'_Rank');
+    const allNumeric = new Set([...rankCols, ...weightCols, 'Count', 'Avg_Weight%', 'Avg_Rank']);
+
+    // Compute per-column min/max for heatmap
+    const ranges = {};
+    [...weightCols, 'Count'].forEach(col => {
+        const vals = rows.map(r => r[col]).filter(v => v != null && !isNaN(v));
+        ranges[col] = vals.length ? [Math.min(...vals), Math.max(...vals)] : [0,0];
+    });
+
+    // Column widths
+    const pcts = ['6%','16%', ...etfs.flatMap(()=>['5%','9%']), '5%','9%','8%'];
+    const cols = ['Symbol','Name', ...etfs.flatMap(e=>[e+'_Rank',e+'_Weight%']), 'Count','Avg_Weight%','Avg_Rank'];
+
+    // thead
+    const ths = cols.map((col, ci) => {
+        let sty = '';
+        const ei = etfs.findIndex(e => col===e+'_Rank'||col===e+'_Weight%');
+        if (ei >= 0) { const c=getColor(etfs[ei],ei); sty=`background:${c.light};color:${c.hex};`; }
+        const noUnd = !col.includes('_');
+        if (noUnd) sty += 'white-space:nowrap;';
+        const label = col.split('_').join('<br>');
+        return `<th style="${sty}">${label}</th>`;
+    }).join('');
+
+    // tbody
+    const tbodyRows = rows.map(r => {
+        const tds = cols.map(col => {
+            const val = r[col];
+            let txt = '';
+            if (val != null) {
+                if (rankCols.includes(col) || col==='Count') txt = String(Math.round(val));
+                else if (weightCols.includes(col)||col==='Avg_Weight%') txt = val.toFixed(2)+'%';
+                else if (col==='Avg_Rank') txt = val.toFixed(1);
+                else txt = String(val).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            }
+            let sty = allNumeric.has(col)?'text-align:center;':'';
+            if (weightCols.includes(col)) {
+                if (val==null) sty+='background-color:#f8fafc;color:#cbd5e1;';
+                else {
+                    const [lo,hi]=ranges[col];
+                    const ratio = hi===lo?1:(val-lo)/(hi-lo);
+                    const en = col.split('_')[0];
+                    const ei2 = etfs.indexOf(en);
+                    sty += `background-color:${mixColor('#ffffff',getColor(en,ei2).hex,ratio)};`;
+                }
+            } else if (col==='Count') {
+                if (val==null) sty+='background-color:#f8fafc;color:#cbd5e1;';
+                else {
+                    const [lo,hi]=ranges[col];
+                    const ratio = hi===lo?1:(val-lo)/(hi-lo);
+                    sty += `background-color:${mixColor('#fecaca','#86efac',ratio)};font-weight:700;`;
+                }
+            }
+            return `<td style="${sty}">${txt}</td>`;
+        }).join('');
+        return `<tr>${tds}</tr>`;
+    }).join('');
+
+    const colgroup = '<colgroup>'+pcts.map(w=>`<col style="width:${w}">`).join('')+'</colgroup>';
+    document.getElementById('table-wrap').innerHTML =
+        `<table class="table compare-table">${colgroup}<thead><tr>${ths}</tr></thead><tbody>${tbodyRows}</tbody></table>`;
+}
+
+// ── ETF tag rendering ────────────────────────────────────────────────────────
+function renderTags() {
+    const container = document.getElementById('etf-tags');
+    container.innerHTML = currentEtfs.map((etf, i) => {
+        const c = getColor(etf, i);
+        return `<span class="etf-tag" style="background:${c.light};color:${c.hex};border-color:${c.hex}">
+            ${etf}
+            <button title="Remove ${etf}" onclick="removeEtf('${etf}')">✕</button>
+        </span>`;
+    }).join('');
+}
+
+// ── Remove ETF ───────────────────────────────────────────────────────────────
+function removeEtf(etf) {
+    if (currentEtfs.length <= 1) {
+        showMsg('At least one ETF must remain', 'err');
+        return;
+    }
+    currentEtfs = currentEtfs.filter(e => e !== etf);
+    renderTags();
+    renderTable(currentEtfs);
+    showMsg(`Removed ${etf}`, 'ok');
+}
+
+// ── Add ETF ───────────────────────────────────────────────────────────────────
+async function addEtf() {
+    const input = document.getElementById('etf-input');
+    const symbol = input.value.trim().toUpperCase();
+    if (!symbol) return;
+    if (!/^[A-Z]{1,10}$/.test(symbol)) {
+        showMsg('Invalid ETF symbol (1-10 letters only)', 'err');
+        return;
+    }
+    if (currentEtfs.includes(symbol)) {
+        showMsg(`${symbol} is already in the list`, 'err');
+        return;
+    }
+
+    const btn = document.getElementById('btn-add');
+    btn.disabled = true;
+    showMsg(`Fetching holdings for ${symbol}…`, 'loading');
+
+    try {
+        const resp = await fetch(`http://127.0.0.1:${API_PORT}/fetch?symbol=${encodeURIComponent(symbol)}`);
+        if (!resp.ok) {
+            const err = await resp.json().catch(()=>({error: resp.statusText}));
+            showMsg(err.error || `Fetch failed (HTTP ${resp.status})`, 'err');
+            return;
+        }
+        const data = await resp.json();
+        if (!data.holdings || data.holdings.length === 0) {
+            showMsg(`⚠ No holdings found for ${symbol} — please verify the ticker exists`, 'err');
+            return;
+        }
+        holdingsCache[symbol] = data.holdings;
+        currentEtfs.push(symbol);
+        input.value = '';
+        renderTags();
+        renderTable(currentEtfs);
+        showMsg(`✓ Added ${symbol} (${data.holdings.length} holdings)`, 'ok');
+    } catch (e) {
+        showMsg('Cannot reach local server — make sure the Python process is still running', 'err');
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+// Trigger add on Enter key
+document.getElementById('etf-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addEtf();
+});
+
+function showMsg(msg, type) {
+    const el = document.getElementById('etf-msg');
+    el.textContent = msg;
+    el.className = 'etf-msg ' + (type || '');
+}
+
+// ── Initialise ───────────────────────────────────────────────────────────────
+renderTags();
+renderTable(currentEtfs);
+</script>
+</body>
+</html>
