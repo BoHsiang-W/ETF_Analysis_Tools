@@ -75,8 +75,17 @@ Primary runtime settings are in `etf_analysis/config.py`:
 - `ETFS`: default ETF list (for initial load)
 - `API_SERVER_PORT`: local web server port
 
+## HTML Result Snapshot
+
+![ETF HTML report snapshot](docs/images/html-result-snapshot.png)
+
+## Google Sheets Result Snapshot
+
+![Google Sheets ETF comparison snapshot](docs/images/google-sheets-snapshot.png)
+
 ## Notes
 
 - Source data depends on stockanalysis.com structure and availability.
 - If stockanalysis.com HTML/JSON changes, parsing in `etf_analysis/scraper.py` may require updates.
 - On Windows, folder rename/move may be blocked while terminal/editor processes are holding file handles.
+- The Google Apps Script is a no-install alternative for quick comparisons, but does not support dynamic features such as "Add ETF" or live report updates — re-running the script is required for any changes.
